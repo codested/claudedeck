@@ -6,25 +6,28 @@ archive drop off, new ones take the next free key, and the last key starts a new
 
 ## Reading a key
 
-The background colour is the session's state:
+The session open in Claude Desktop shows its state as the background colour:
 
-- Dark grey: idle, nothing new
+- Grey: idle
 - Blue with a light band sweeping across: working
+- Amber, pulsing: waiting for you
+- Red: the last turn ended in an error
+
+Every other session keeps a dark background and shows its state as a border:
+
+- No border: idle, nothing new
+- Blue with a glow travelling round it: working
 - Amber: finished something while you were in another session
 - Amber, pulsing: waiting for you
 - Red: the last turn ended in an error
 
-The session open in Claude Desktop gets a brighter shade of its colour.
-
-At the bottom:
-
-- Left: running subagents (Claude's spark) and background commands or monitors (an eye), each
-  with a count
-- Right: the session's latest pull request with GitHub's icon for open, draft, merged or closed,
-  and next to it the checks: passed, failed, or a pulsing dot while they run
-
-A solid border with a light travelling around it means the session is idle, but a subagent or
+A teal border with a glow travelling round it means the session is idle, but a subagent or
 background command it started is still running.
+
+- Top right: the session's latest pull request with GitHub's icon for open, draft, merged or
+  closed, and next to it its checks: passed, failed, or a pulsing dot while they run
+- Bottom left: running subagents (Claude's spark) and background commands or monitors (an eye),
+  each with a count
 
 ## Requirements
 

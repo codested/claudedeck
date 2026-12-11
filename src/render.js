@@ -3,14 +3,11 @@ import octicons from "@primer/octicons";
 const SIZE = 144;
 const FONT = `font-family="Helvetica Neue, Helvetica, Arial" `;
 
-// Each state has a resting shade and a brighter one for the session open in Claude Desktop.
-const BACKGROUNDS = {
-	idle: ["#1c1c1e", "#3d3d42"],
-	working: ["#0d2240", "#1d4f91"],
-	unseen: ["#4a3305", "#4a3305"],
-	needsYou: ["#4a3305", "#4a3305"],
-	error: ["#3d1414", "#6b2222"],
-};
+// The session open in Claude Desktop shows its state as the background; every other session keeps
+// a dark background and shows its state as a border.
+const ACTIVE_BACKGROUNDS = { idle: "#34343a", working: "#1d4f91", needsYou: "#5a3d06", unseen: "#5a3d06", error: "#6b2222" };
+const INACTIVE_BACKGROUND = "#141416";
+const BORDERS = { working: "#2f81f7", needsYou: "#e3a008", unseen: "#e3a008", error: "#f85149" };
 
 const CLAY = "#d97757";
 const TEAL = "#1fb5b5";
@@ -84,7 +81,7 @@ function textBlock(lines, centerY, size, color) {
 		.join("");
 }
 
-/** A band of light sweeping diagonally across the key while the session works. */
+/** A band of light sweeping diagonally across the background while the open session works. */
 function sheen(frame) {
 	const p = ((frame * 9) % 300) - 80;
 	return `<defs><linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="${p - 50}" y1="${p - 50}" x2="${p + 50}" y2="${p + 50}">
@@ -92,44 +89,69 @@ function sheen(frame) {
 <rect width="${SIZE}" height="${SIZE}" fill="url(#sheen)"/>`;
 }
 
-/** A solid border whose bright spot travels around the key: idle, but something it started still runs. */
-function travellingBorder(frame) {
-	return `<defs><linearGradient id="ring" gradientUnits="userSpaceOnUse" x1="0" y1="72" x2="144" y2="72" gradientTransform="rotate(${(frame * 15) % 360} 72 72)">
-<stop offset="0" stop-color="${TEAL}" stop-opacity="0.35"/><stop offset="0.5" stop-color="#8ff5e6"/><stop offset="1" stop-color="${TEAL}" stop-opacity="0.35"/></linearGradient></defs>
-<rect x="4" y="4" width="${SIZE - 8}" height="${SIZE - 8}" rx="16" fill="none" stroke="url(#ring)" stroke-width="7"/>`;
+const BORDER_INSET = 4;
+const BORDER_WIDTH = 7;
+
+/** The point a fraction `t` of the way round the border, clockwise from the top left. */
+function pointOnBorder(t) {
+	const min = BORDER_INSET;
+	const max = SIZE - BORDER_INSET;
+	const side = max - min;
+	const d = (((t % 1) + 1) % 1) * side * 4;
+	if (d < side) return [min + d, min];
+	if (d < side * 2) return [max, min + d - side];
+	if (d < side * 3) return [max - (d - side * 2), max];
+	return [min, max - (d - side * 3)];
 }
 
-/** Bottom left: running subagents (Claude's spark) and background commands or monitors (an eye). */
-function activityChips(session, frame) {
-	const chips = [];
-	if (session.subagents) chips.push({ draw: (x, y) => claudeSpark(x + 10, y + 15, 10, CLAY), count: session.subagents });
-	if (session.watchers) chips.push({ draw: (x, y) => octicon("eye", x, y + 4, 22, TEAL), count: session.watchers });
-	let x = 6;
-	return chips
-		.map((chip, i) => {
-			const label = chip.count > 9 ? "9+" : String(chip.count);
-			const width = 30 + label.length * 11;
-			const opacity = (0.65 + 0.35 * breathe(frame + i * 4)).toFixed(2);
-			const svg = `<g opacity="${opacity}"><rect x="${x}" y="${SIZE - 38}" width="${width}" height="32" rx="10" fill="#000" fill-opacity="0.45"/>
-${chip.draw(x + 4, SIZE - 38)}<text x="${x + 27}" y="${SIZE - 15}" font-size="19" font-weight="bold" fill="#fff" ${FONT}>${label}</text></g>`;
-			x += width + 4;
+/**
+ * A solid border, with a glow travelling round it while something runs. Both strokes share one
+ * shape; the glow is a radial gradient whose centre moves along the border.
+ */
+function border(id, color, glow, frame, opacity = 1) {
+	const rect = (stroke) => `<rect x="${BORDER_INSET}" y="${BORDER_INSET}" width="${SIZE - BORDER_INSET * 2}" height="${SIZE - BORDER_INSET * 2}" rx="16" fill="none" stroke="${stroke}" stroke-width="${BORDER_WIDTH}"/>`;
+	const parts = [`<g opacity="${opacity.toFixed(2)}">${rect(color)}</g>`];
+	if (glow) {
+		const [cx, cy] = pointOnBorder(frame / 40);
+		parts.push(`<defs><radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="46">
+<stop offset="0" stop-color="${glow}" stop-opacity="1"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>${rect(`url(#${id})`)}`);
+	}
+	return parts.join("");
+}
+
+/** Bottom left, one pill: running subagents (Claude's spark) and background commands or monitors (an eye). */
+function activityPill(session, frame) {
+	const segments = [];
+	if (session.subagents) segments.push({ draw: (x, y) => claudeSpark(x + 12, y + 17, 12, CLAY), count: session.subagents });
+	if (session.watchers) segments.push({ draw: (x, y) => octicon("eye", x, y + 4, 26, TEAL), count: session.watchers });
+	if (!segments.length) return "";
+	const x0 = 14;
+	const y = SIZE - 48;
+	let x = x0 + 5;
+	const body = segments
+		.map((segment) => {
+			const label = segment.count > 9 ? "9+" : String(segment.count);
+			const svg = `${segment.draw(x, y)}<text x="${x + 29}" y="${y + 26}" font-size="22" font-weight="bold" fill="#fff" ${FONT}>${label}</text>`;
+			x += 29 + label.length * 13 + 6;
 			return svg;
 		})
 		.join("");
+	const opacity = (0.7 + 0.3 * breathe(frame)).toFixed(2);
+	return `<g opacity="${opacity}"><rect x="${x0}" y="${y}" width="${x - x0}" height="34" rx="11" fill="#000" fill-opacity="0.5"/>${body}</g>`;
 }
 
-/** Bottom right: the latest PR's GitHub icon, and its checks while it is open. */
-function prIcons(pr, frame) {
+/** Top right, one pill: the latest PR's GitHub icon, and its checks while it is open. */
+function prPill(pr, frame) {
 	const { state, checks } = pr;
 	const ci = state === "merged" || state === "closed" ? undefined : CI_ICONS[checks];
-	const width = ci ? 62 : 34;
-	const x = SIZE - 6 - width;
-	const y = SIZE - 38;
+	const width = ci ? 70 : 38;
+	const x = SIZE - 14 - width;
+	const y = 14;
 	const icon = PR_ICONS[state] ?? PR_ICONS.open;
-	const parts = [`<rect x="${x}" y="${y}" width="${width}" height="32" rx="10" fill="#000" fill-opacity="0.45"/>`, octicon(icon.icon, x + 6, y + 5, 22, icon.color)];
+	const parts = [`<rect x="${x}" y="${y}" width="${width}" height="34" rx="11" fill="#000" fill-opacity="0.5"/>`, octicon(icon.icon, x + 6, y + 4, 26, icon.color)];
 	if (ci) {
 		const opacity = checks === "building" ? 0.45 + 0.55 * breathe(frame, 8) : 1;
-		parts.push(octicon(ci.icon, x + 34, y + 5, 22, ci.color, opacity.toFixed(2)));
+		parts.push(octicon(ci.icon, x + 38, y + 4, 26, ci.color, opacity.toFixed(2)));
 	}
 	return parts.join("");
 }
@@ -152,17 +174,28 @@ function stateOf(session) {
 
 export function renderSession(session, pr, frame) {
 	const state = stateOf(session);
-	const [rest, focused] = BACKGROUNDS[state];
-	let bg = session.isFocused ? focused : rest;
-	if (state === "needsYou") bg = mix(rest, "#8a6010", breathe(frame, 10));
-
+	const hasBackgroundWork = session.subagents > 0 || session.watchers > 0;
 	const parts = [];
-	if (state === "working") parts.push(sheen(frame));
-	if (state !== "working" && (session.subagents > 0 || session.watchers > 0)) parts.push(travellingBorder(frame));
-	const hasBottomRow = pr || session.subagents || session.watchers;
-	parts.push(textBlock(wrap(session.title, 11, 3), hasBottomRow ? 58 : 72, 20, "#fff"));
-	parts.push(activityChips(session, frame));
-	if (pr) parts.push(prIcons(pr, frame));
+	let bg = INACTIVE_BACKGROUND;
+
+	if (session.isFocused) {
+		bg = ACTIVE_BACKGROUNDS[state];
+		if (state === "needsYou") bg = mix("#3a2804", "#8a6010", breathe(frame, 10));
+		if (state === "working") parts.push(sheen(frame));
+		if (hasBackgroundWork && state !== "working") parts.push(border("ring", "#0b4f4f", TEAL, frame));
+	} else if (BORDERS[state]) {
+		const glow = state === "working" ? "#e6f0ff" : hasBackgroundWork ? TEAL : undefined;
+		const opacity = state === "needsYou" ? 0.35 + 0.65 * breathe(frame, 10) : 1;
+		parts.push(border("ring", BORDERS[state], glow, frame, opacity));
+	} else if (hasBackgroundWork) {
+		parts.push(border("ring", "#0b4f4f", TEAL, frame));
+	}
+
+	const top = pr ? 50 : 14;
+	const bottom = hasBackgroundWork ? SIZE - 50 : SIZE - 14;
+	parts.push(textBlock(wrap(session.title, 11, 2), (top + bottom) / 2, 21, "#fff"));
+	parts.push(activityPill(session, frame));
+	if (pr) parts.push(prPill(pr, frame));
 	return svg(parts.join(""), bg);
 }
 
