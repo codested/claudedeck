@@ -6,6 +6,8 @@ archive drop off, new ones take the next free key, and the last key starts a new
 
 ## Reading a key
 
+![Key states](docs/key-states.png)
+
 The session open in Claude Desktop shows its state as the background colour:
 
 - Grey: idle
