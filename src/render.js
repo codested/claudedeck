@@ -12,18 +12,7 @@ const BORDERS = { working: "#2f81f7", needsYou: "#e3a008", unseen: "#e3a008", er
 const CLAY = "#d97757";
 const TEAL = "#1fb5b5";
 
-const PR_ICONS = {
-	open: { icon: "git-pull-request", color: "#3fb950" },
-	draft: { icon: "git-pull-request-draft", color: "#8b949e" },
-	merged: { icon: "git-merge", color: "#a371f7" },
-	closed: { icon: "git-pull-request-closed", color: "#f85149" },
-};
-
-const CI_ICONS = {
-	passing: { icon: "check-circle-fill", color: "#3fb950" },
-	failing: { icon: "x-circle-fill", color: "#f85149" },
-	building: { icon: "dot-fill", color: "#d29922" },
-};
+const PR_COLORS = { draft: "#8b949e", ready: "#3fb950", building: "#d29922", failing: "#f85149", merged: "#a371f7" };
 
 /** 0..1..0 over `period` frames, for anything that breathes while it is pending. */
 const breathe = (frame, period = 12) => 0.5 - 0.5 * Math.cos((2 * Math.PI * frame) / period);
@@ -119,41 +108,55 @@ function border(id, color, glow, frame, opacity = 1) {
 	return parts.join("");
 }
 
-/** Bottom left, one pill: running subagents (Claude's spark) and background commands or monitors (an eye). */
-function activityPill(session, frame) {
-	const segments = [];
-	if (session.subagents) segments.push({ draw: (x, y) => claudeSpark(x + 12, y + 17, 12, CLAY), count: session.subagents });
-	if (session.watchers) segments.push({ draw: (x, y) => octicon("eye", x, y + 4, 26, TEAL), count: session.watchers });
-	if (!segments.length) return "";
-	const x0 = 14;
-	const y = SIZE - 48;
-	let x = x0 + 5;
-	const body = segments
-		.map((segment) => {
-			const label = segment.count > 9 ? "9+" : String(segment.count);
-			const svg = `${segment.draw(x, y)}<text x="${x + 29}" y="${y + 26}" font-size="22" font-weight="bold" fill="#fff" ${FONT}>${label}</text>`;
-			x += 29 + label.length * 13 + 6;
+// The bottom row sits inside the border, which covers the outer 11 px.
+const ROW_LEFT = 14;
+const ROW_RIGHT = SIZE - 13;
+const ROW_TOP = SIZE - 40;
+const ICON = 20;
+
+/** Bottom left: running subagents (Claude's spark) and background commands or monitors (an eye), each with a count. */
+function activityRow(session, frame) {
+	const items = [];
+	if (session.subagents) items.push({ draw: (x, y) => claudeSpark(x + ICON / 2, y + ICON / 2, ICON / 2, CLAY), count: session.subagents });
+	if (session.watchers) items.push({ draw: (x, y) => octicon("eye", x, y, ICON, TEAL), count: session.watchers });
+	let x = ROW_LEFT;
+	const opacity = (0.7 + 0.3 * breathe(frame)).toFixed(2);
+	return items
+		.map((item) => {
+			const label = item.count > 9 ? "9+" : String(item.count);
+			const svg = `<g opacity="${opacity}">${item.draw(x, ROW_TOP + 4)}<text x="${x + ICON + 2}" y="${ROW_TOP + 21}" font-size="20" font-weight="bold" fill="#fff" ${FONT}>${label}</text></g>`;
+			x += ICON + 2 + label.length * 11 + 5;
 			return svg;
 		})
 		.join("");
-	const opacity = (0.7 + 0.3 * breathe(frame)).toFixed(2);
-	return `<g opacity="${opacity}"><rect x="${x0}" y="${y}" width="${x - x0}" height="34" rx="11" fill="#000" fill-opacity="0.5"/>${body}</g>`;
 }
 
-/** Top right, one pill: the latest PR's GitHub icon, and its checks while it is open. */
-function prPill(pr, frame) {
-	const { state, checks } = pr;
-	const ci = state === "merged" || state === "closed" ? undefined : CI_ICONS[checks];
-	const width = ci ? 70 : 38;
-	const x = SIZE - 14 - width;
-	const y = 14;
-	const icon = PR_ICONS[state] ?? PR_ICONS.open;
-	const parts = [`<rect x="${x}" y="${y}" width="${width}" height="34" rx="11" fill="#000" fill-opacity="0.5"/>`, octicon(icon.icon, x + 6, y + 4, 26, icon.color)];
-	if (ci) {
-		const opacity = checks === "building" ? 0.45 + 0.55 * breathe(frame, 8) : 1;
-		parts.push(octicon(ci.icon, x + 38, y + 4, 26, ci.color, opacity.toFixed(2)));
+/** Which one icon a PR gets; a closed PR gets none. */
+export function prKind(pr) {
+	if (!pr || pr.state === "closed") return undefined;
+	if (pr.state === "merged") return "merged";
+	if (pr.state === "draft") return "draft";
+	if (pr.checks === "failing") return "failing";
+	return pr.checks === "building" ? "building" : "ready";
+}
+
+/** Bottom right: one icon for the session's latest PR. */
+function prIcon(kind, frame) {
+	const size = 26;
+	const x = ROW_RIGHT - size;
+	const y = ROW_TOP + 1;
+	const color = PR_COLORS[kind];
+	if (kind === "building") {
+		const r = size / 2 - 1.5;
+		const circumference = 2 * Math.PI * r;
+		const cx = x + size / 2;
+		const cy = y + size / 2;
+		return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-opacity="0.25" stroke-width="3"/>
+<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(circumference * 0.3).toFixed(1)} ${circumference.toFixed(1)}" transform="rotate(${(frame * 40) % 360} ${cx} ${cy})"/>
+${octicon("git-pull-request", x + 7, y + 7, 12, color)}`;
 	}
-	return parts.join("");
+	const icon = { draft: "git-pull-request-draft", ready: "git-pull-request", failing: "git-pull-request", merged: "git-merge" }[kind];
+	return octicon(icon, x, y, size, color);
 }
 
 function toDataUrl(svg) {
@@ -191,11 +194,11 @@ export function renderSession(session, pr, frame) {
 		parts.push(border("ring", "#0b4f4f", TEAL, frame));
 	}
 
-	const top = pr ? 50 : 14;
-	const bottom = hasBackgroundWork ? SIZE - 50 : SIZE - 14;
-	parts.push(textBlock(wrap(session.title, 11, 2), (top + bottom) / 2, 21, "#fff"));
-	parts.push(activityPill(session, frame));
-	if (pr) parts.push(prPill(pr, frame));
+	const kind = prKind(pr);
+	const hasBottomRow = Boolean(kind) || hasBackgroundWork;
+	parts.push(textBlock(wrap(session.title, 11, 3), hasBottomRow ? 58 : 72, 20, "#fff"));
+	parts.push(activityRow(session, frame));
+	if (kind) parts.push(prIcon(kind, frame));
 	return svg(parts.join(""), bg);
 }
 

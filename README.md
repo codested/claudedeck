@@ -26,10 +26,11 @@ Every other session keeps a dark background and shows its state as a border:
 A teal border with a glow travelling round it means the session is idle, but a subagent or
 background command it started is still running.
 
-- Top right: the session's latest pull request with GitHub's icon for open, draft, merged or
-  closed, and next to it its checks: passed, failed, or a pulsing dot while they run
 - Bottom left: running subagents (Claude's spark) and background commands or monitors (an eye),
   each with a count
+- Bottom right: one icon for the session's latest pull request: grey draft, green ready for
+  review, amber spinner while checks run, red when checks fail, purple when merged; none once
+  closed
 
 ## Requirements
 
