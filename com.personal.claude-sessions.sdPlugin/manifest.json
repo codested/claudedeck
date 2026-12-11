@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "com.personal.claude-sessions",
+	"Name": "claudedeck",
+	"Version": "0.1.0.0",
+	"Author": "codested",
+	"Description": "Shows each Claude Desktop Code session on a key; press to open it.",
+	"URL": "https://github.com/codested/claudedeck",
+	"Category": "Claude",
+	"CategoryIcon": "imgs/icon",
+	"Icon": "imgs/icon",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 2,
+	"Nodejs": { "Version": "24" },
+	"OS": [{ "Platform": "mac", "MinimumVersion": "13" }],
+	"Software": { "MinimumVersion": "7.1" },
+	"Actions": [
+		{
+			"UUID": "com.personal.claude-sessions.session",
+			"Name": "Claude session",
+			"Icon": "imgs/icon",
+			"Tooltip": "Shows a Claude session and opens it on press.",
+			"Controllers": ["Keypad"],
+			"States": [{ "Image": "imgs/key", "ShowTitle": false }]
+		}
+	]
+}

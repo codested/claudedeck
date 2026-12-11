@@ -1,0 +1,24 @@
+{
+  "name": "claudedeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stream Deck plugin that shows your Claude Desktop Code sessions on the keys and opens them on press.",
+  "scripts": {
+    "build": "esbuild src/plugin.js --bundle --platform=node --format=esm --target=node24 --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=com.personal.claude-sessions.sdPlugin/bin/plugin.js",
+    "link": "npx @elgato/cli@1.10.7 link com.personal.claude-sessions.sdPlugin",
+    "restart": "npx @elgato/cli@1.10.7 restart com.personal.claude-sessions"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.8",
+    "@primer/octicons": "^19.43.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/codested/claudedeck.git"
+  }
+}
