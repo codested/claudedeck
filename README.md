@@ -84,6 +84,8 @@ Claude Desktop has no public API for its sessions, so the plugin reads what the 
 Claude Code leave on disk. An app update can change these files and break a part of the plugin.
 
 - Sessions: `~/Library/Application Support/Claude/claude-code-sessions/**/local_*.json`
+- Which session is open: Claude Desktop's log, `~/Library/Logs/Claude/main.log`, which records a
+  switch at once; the session files catch up only 1–3 seconds later
 - Subagents: `~/.claude/projects/<project>/<session>/subagents/*.meta.json`
 - Background commands and monitors: each session's `tasks/*.output` in the temp folder, minus
   those the transcript reports finished

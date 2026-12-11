@@ -61,14 +61,20 @@ function readRecord(file) {
 	}
 }
 
-/** Live sessions in creation order, so a session keeps its key while others come and go. */
-export function readSessions() {
+/**
+ * Live sessions in creation order, so a session keeps its key while others come and go.
+ * `focusedId` comes from Claude Desktop's log; without it the most recently focused record wins.
+ */
+export function readSessions(focusedId) {
 	const records = listRecordFiles(SESSIONS_ROOT)
 		.map(readRecord)
 		.filter((r) => r && r.id && !r.isArchived && !r.isScheduledRun && !r.isEmptyDraft)
 		.sort((a, b) => a.createdAt - b.createdAt);
 
-	const focused = records.reduce((best, r) => (r.lastFocusedAt > (best?.lastFocusedAt ?? 0) ? r : best), undefined);
+	const focused =
+		focusedId !== undefined
+			? records.find((r) => r.id === focusedId)
+			: records.reduce((best, r) => (r.lastFocusedAt > (best?.lastFocusedAt ?? 0) ? r : best), undefined);
 	return records.map((r) => ({
 		...r,
 		...readActivity(r.cliSessionId),

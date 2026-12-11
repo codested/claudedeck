@@ -2,6 +2,7 @@ import streamDeck, { SingletonAction } from "@elgato/streamdeck";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import { assumeFocused, focusedSessionId, watchFocus } from "./focus.js";
 import { prStatus } from "./prs.js";
 import { readSessions, SESSIONS_ROOT } from "./sessions.js";
 import { BLANK, renderNewSession, renderSession, renderText } from "./render.js";
@@ -58,11 +59,15 @@ function layout(keyCount) {
 function openSlot(slot) {
 	const keys = slots();
 	if (slot === keys.length - 1) {
+		assumeFocused(null);
+		refresh();
 		execFile("open", ["claude://code/new"]);
 		return true;
 	}
 	const session = layout(keys.length).shown[slot];
 	if (!session) return false;
+	assumeFocused(session.id);
+	refresh();
 	execFile("open", [`claude://code/continue?session=${encodeURIComponent(session.id)}`]);
 	return true;
 }
@@ -91,7 +96,7 @@ function render(force = false) {
 
 function refresh() {
 	try {
-		sessions = readSessions();
+		sessions = readSessions(focusedSessionId());
 	} catch (err) {
 		streamDeck.logger.error(`Reading sessions failed: ${err}`);
 	}
@@ -182,4 +187,5 @@ function serveCommands() {
 streamDeck.actions.registerAction(sessionKey);
 await streamDeck.connect();
 serveCommands();
+watchFocus(refresh);
 refresh();
